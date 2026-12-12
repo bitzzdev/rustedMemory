@@ -11,8 +11,8 @@
 //! - Apply reversible, policy-driven CPU scheduling via cgroup v2 cpu.weight.
 //! - Monitor memory pressure (PSI) and evaluate reclaim via memory.high.
 //! - Monitor GPU utilization via optional vendor-specific backends.
-//! - Expose a Unix domain socket IPC for the CLI (`rm status`, `rm policies`,
-//!   `rm protect`, `rm profiles`).
+//! - Expose a Unix domain socket IPC for the CLI (`rum status`, `rum policies`,
+//!   `rum protect`, `rum profiles`).
 //!
 //! No application is automatically terminated or suspended. Optimizations are
 //! reversible and restored immediately when a window becomes visible or
@@ -32,7 +32,7 @@ use rm_memory::{MemoryDecision, MemoryEngine};
 use rm_policy::{PolicyAction, PolicyEngine};
 use rm_presentation::PresentationEngine;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{UnixListener, UnixStream};
@@ -42,13 +42,16 @@ use tracing::{error, info, warn};
 
 const DEFAULT_CONFIG_PATH: &str = "/etc/rustedMemory/default.toml";
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
-const IPC_SOCKET_DIR: &str = "/run/user/1000/rm";
+const IPC_SOCKET_DIR: &str = "/run/user/1000/rum";
 
 #[derive(Parser, Debug)]
-#[command(name = "rmd", about = "rustedMemory daemon", long_about = None)]
+#[command(name = "rumd", about = "rustedMemory daemon", long_about = None)]
 struct Args {
     #[arg(long, default_value = DEFAULT_CONFIG_PATH)]
     config: PathBuf,
+    /// Run a read-only self-test and exit (verifies config and engines).
+    #[arg(long)]
+    self_test: bool,
     #[arg(long, short = 'v')]
     verbose: bool,
 }
@@ -106,6 +109,7 @@ struct Daemon {
     adaptive: AdaptiveEngine,
     #[allow(dead_code)]
     status: SharedStatus,
+    notifications_enabled: bool,
 }
 
 impl Daemon {
@@ -116,9 +120,15 @@ impl Daemon {
             windows: Vec::new(),
             processes: Vec::new(),
         }));
+        let notifications_enabled = config
+            .notifications
+            .as_ref()
+            .and_then(|n| n.enabled)
+            .unwrap_or(true);
         (
             Self {
                 config,
+                notifications_enabled,
                 backend: HyprlandIpc::new(),
                 state_machine: StateMachine::new(StateMachineConfig::default()),
                 presentation: PresentationEngine::default(),
@@ -131,6 +141,13 @@ impl Daemon {
             },
             status,
         )
+    }
+
+    /// Send a system notification if notifications are enabled.
+    fn notify(&self, summary: &str, body: &str) {
+        if self.notifications_enabled {
+            let _ = rm_core::notify(summary, body);
+        }
     }
 
     async fn run(&mut self, status: SharedStatus) -> Result<()> {
@@ -154,6 +171,7 @@ impl Daemon {
         let listener = self.ipc_listener().await?;
         info!("ipc listener ready");
 
+        let notifications_enabled = self.notifications_enabled;
         let mut interval = time::interval(POLL_INTERVAL);
 
         loop {
@@ -173,7 +191,7 @@ impl Daemon {
                         Ok((stream, _addr)) => {
                             let status = status.clone();
                             tokio::spawn(async move {
-                                if let Err(e) = handle_client(stream, status).await {
+                                if let Err(e) = handle_client(stream, status.clone(), notifications_enabled).await {
                                     error!(error = %e, "client handler error");
                                 }
                             });
@@ -347,6 +365,10 @@ impl Daemon {
                             warn!(error = %e, address, pid, "failed to apply background CPU weight");
                         } else {
                             info!(address, pid, "background CPU weight applied");
+                            self.notify(
+                                &format!("rustedMemory reduced CPU for PID {}", pid),
+                                "Background CPU weight lowered so foreground apps stay responsive.",
+                            );
                         }
                     }
                 }
@@ -356,6 +378,10 @@ impl Daemon {
                             warn!(error = %e, address, pid, "failed to restore CPU weight");
                         } else {
                             info!(address, pid, "CPU weight restored");
+                            self.notify(
+                                &format!("rustedMemory restored CPU for PID {}", pid),
+                                "CPU weight restored now that the window is active.",
+                            );
                         }
                     }
                 }
@@ -379,6 +405,13 @@ impl Daemon {
                                 warn!(error = %e, address, pid, "failed to set memory.high");
                             } else {
                                 info!(address, pid, rss = %stats.rss_bytes, "memory.high applied");
+                                self.notify(
+                                    &format!("rustedMemory capped memory for PID {}", pid),
+                                    &format!(
+                                        "memory.high set to {} bytes to bound background reclaim.",
+                                        limit
+                                    ),
+                                );
                             }
                         }
                     }
@@ -390,6 +423,10 @@ impl Daemon {
                                 warn!(error = %e, address, pid, "failed to restore memory.high");
                             } else {
                                 info!(address, pid, "memory.high restored");
+                                self.notify(
+                                    &format!("rustedMemory restored memory for PID {}", pid),
+                                    "memory.high limit removed now that the window is active.",
+                                );
                             }
                         }
                     }
@@ -452,6 +489,19 @@ impl Daemon {
             );
         }
 
+        let title = window.title.as_deref().unwrap_or("a window");
+        let class = window.class.as_deref().unwrap_or("unknown");
+        self.notify(
+            &format!("rustedMemory optimized {}", title),
+            &format!(
+                "Applied {} to {} (PID {}) on {}",
+                level.as_str(),
+                class,
+                pid,
+                address
+            ),
+        );
+
         let _ = applied;
     }
 
@@ -488,6 +538,18 @@ impl Daemon {
             warn!(error = %e, address, "failed to rollback optimization");
         } else {
             info!(address, "optimization rolled back");
+            self.notify(
+                "rustedMemory restored a window",
+                &format!(
+                    "Restored optimizations for {} on {}",
+                    address,
+                    self.state_machine
+                        .get_window(address)
+                        .and_then(|e| e.window.as_ref())
+                        .map(|w| w.pid.to_string())
+                        .unwrap_or_default()
+                ),
+            );
         }
     }
 
@@ -561,7 +623,11 @@ fn trace_entity(entity: &TrackedEntity) {
 }
 
 /// Handle a single CLI connection over the Unix socket.
-async fn handle_client(mut stream: UnixStream, status: SharedStatus) -> Result<()> {
+async fn handle_client(
+    mut stream: UnixStream,
+    status: SharedStatus,
+    notifications_enabled: bool,
+) -> Result<()> {
     use tokio::io::AsyncReadExt;
     let mut buf = [0u8; 4096];
     let n = stream.read(&mut buf).await.context("read client request")?;
@@ -597,12 +663,29 @@ async fn handle_client(mut stream: UnixStream, status: SharedStatus) -> Result<(
             "default": "balanced"
         }))?,
         "help" => serde_json::to_string(&serde_json::json!({
-            "commands": ["status", "policies", "protect", "profiles", "help"],
+            "commands": ["status", "policies", "protect", "profiles", "help", "notify-test"],
             "description": "rustedMemory daemon IPC. v0.2.0 PHASE 2."
         }))?,
+        "notify-test" => {
+            if notifications_enabled {
+                let _ = rm_core::notify(
+                    "rustedMemory test notification",
+                    "Notifications are working.",
+                );
+                serde_json::to_string(&serde_json::json!({
+                    "ok": true,
+                    "message": "test notification sent"
+                }))?
+            } else {
+                serde_json::to_string(&serde_json::json!({
+                    "ok": false,
+                    "message": "notifications are disabled"
+                }))?
+            }
+        }
         _ => serde_json::to_string(&serde_json::json!({
             "error": format!("unknown command: {}", request),
-            "commands": ["status", "policies", "protect", "profiles", "help"]
+            "commands": ["status", "policies", "protect", "profiles", "help", "notify-test"]
         }))?,
     };
 
@@ -615,6 +698,41 @@ async fn handle_client(mut stream: UnixStream, status: SharedStatus) -> Result<(
     Ok(())
 }
 
+/// Read-only self-test: verifies configuration loads and all engines
+/// construct with safe defaults. No systemd, compositor, or cgroup write
+/// access is required.
+fn run_self_test(config_path: &Path) -> Result<()> {
+    let config = load_config(config_path)
+        .with_context(|| format!("load config from {}", config_path.display()))?;
+    println!("config loaded from {}", config_path.display());
+
+    let notifications_enabled = config
+        .notifications
+        .as_ref()
+        .and_then(|n| n.enabled)
+        .unwrap_or(true);
+    println!(
+        "notifications: {}",
+        if notifications_enabled {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+
+    // Construct every engine to confirm it builds with safe defaults.
+    let _cpu = rm_cpu::CpuEngine::default();
+    let _memory = rm_memory::MemoryEngine::default();
+    let _gpu = rm_gpu::GpuEngine::default();
+    let _policy = rm_policy::PolicyEngine::default();
+    let _presentation = rm_presentation::PresentationEngine::default();
+    let _adaptive = rm_adaptive::AdaptiveEngine::default();
+
+    println!("engines: cpu, memory, gpu, policy, presentation, adaptive");
+    println!("self-test: OK");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = Args::parse();
@@ -624,6 +742,10 @@ async fn main() -> Result<()> {
     let config = load_config(&args.config)
         .with_context(|| format!("load config from {}", args.config.display()))?;
     info!(config = %args.config.display(), "configuration loaded");
+
+    if args.self_test {
+        return run_self_test(&args.config);
+    }
 
     let (mut daemon, status) = Daemon::new(config);
     daemon.run(status).await

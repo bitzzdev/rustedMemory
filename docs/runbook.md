@@ -7,7 +7,7 @@ Use this runbook to start, stop, check, and troubleshoot the rustedMemory daemon
 ## Prerequisites and access
 
 - Linux running Hyprland on Wayland
-- The `rmd` daemon binary and `rm` CLI installed (see README Installation)
+- The `rumd` daemon binary and `rum` CLI installed (see README Installation)
 - A user systemd session (for the systemd user service)
 - Read access to `/run/user/$UID/hypr/$HYPRLAND_INSTANCE_SIGNATURE/` (Hyprland IPC sockets)
 - Write access to the delegated cgroup subtree (for CPU/memory optimizations)
@@ -23,7 +23,7 @@ systemctl --user enable --now rustedMemory@.service
 Or manually:
 
 ```sh
-rmd --config config/default.toml
+rumd --config config/default.toml
 ```
 
 The daemon degrades gracefully when Hyprland is not running (offline mode).
@@ -33,7 +33,7 @@ The daemon degrades gracefully when Hyprland is not running (offline mode).
 Query the daemon over its Unix domain socket:
 
 ```sh
-rm status
+rum status
 ```
 
 This returns JSON with the backend connection status, observed windows, and observed processes.
@@ -72,8 +72,8 @@ To roll back manually, restart the daemon; it reconciles window/process state ag
 
 ### CLI cannot connect to daemon
 
-- Confirm the daemon (`rmd`) is running.
-- Confirm the socket path matches (`/run/user/1000/rm/daemon.sock` by default).
+- Confirm the daemon (`rumd`) is running.
+- Confirm the socket path matches (`/run/user/1000/rum/daemon.sock` by default).
 
 ### cgroup writes denied
 

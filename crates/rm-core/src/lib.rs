@@ -7,6 +7,7 @@ pub mod compositor;
 pub mod config;
 pub mod error;
 pub mod logging;
+pub mod notification;
 pub mod state;
 pub mod types;
 
@@ -14,6 +15,7 @@ pub use compositor::{CompositorBackend, CompositorSnapshot, Event};
 pub use config::{Config, classify_application, load_config};
 pub use error::{CoreError, CoreResult};
 pub use logging::init;
+pub use notification::notify;
 pub use state::{StateMachine, StateMachineConfig, TrackedEntity};
 pub use types::{
     ApplicationClass, ApplicationClassification, ApplicationHints, AppliedOptimization,

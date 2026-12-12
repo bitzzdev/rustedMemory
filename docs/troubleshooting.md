@@ -11,8 +11,8 @@
 - The backend warns and continues offline when the socket is absent.
 
 ## CLI cannot connect to daemon
-- Confirm the daemon (`rmd`) is running.
-- Confirm the socket path matches (`/run/user/1000/rm/daemon.sock` by default).
+- Confirm the daemon (`rumd`) is running.
+- Confirm the socket path matches (`/run/user/1000/rum/daemon.sock` by default).
 
 ## cgroup writes denied
 - The daemon runs as a systemd user service. Ensure the user cgroup subtree is

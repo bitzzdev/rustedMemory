@@ -16,10 +16,15 @@
 ## [Unreleased]
 
 ### Added
-- (none yet)
+- Notification system: `[notifications]` config section (`enabled`, `method`) enabled by default; daemon sends `notify-send` messages when it applies or rolls back CPU/memory optimizations; `rum notify-test` CLI command and IPC request to verify notifications.
+- Installer toggle `--notifications`/`--no-notifications` (notifications on by default); when disabled, writes `~/.config/rustedMemory/config.toml` with `notifications.enabled = false`.
+- Daemon read-only self-test (`rumd --self-test`) that verifies config loading and engine construction without systemd or a compositor; run in CI.
+- Installer now enables and starts the `rustedMemory@<uid>.service` user service (best-effort; never fails the install when no systemd user session exists).
 
 ### Changed
-- (none yet)
+- Renamed the CLI binary `rm` to `rum` and the daemon binary `rmd` to `rumd` (verified `rum` is not a reserved Linux binary name). Updated installer, systemd unit, release CI, socket paths, and docs accordingly.
+- Installer no longer installs an `rm` shim, removing the `rm`/system-`rm` temp-cleanup conflict.
+- `config/default.toml`: added `[notifications] enabled = true`.
 
 ### Fixed
 - (none yet)

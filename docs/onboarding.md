@@ -25,7 +25,7 @@ cargo clippy --all-targets -- -D warnings
 - `rm-core` - domain types (Window, Workspace, Process), state machine, configuration, logging, errors. Compositor-agnostic and testable without a running compositor.
 - `rm-hyprland` - Hyprland IPC backend over Unix domain sockets. Polls snapshots of workspaces, clients/windows, and monitors.
 - `rm-daemon` - daemon lifecycle, poll loop, IPC Unix socket server for the CLI.
-- `rm-cli` - CLI client (`rm status`, `rm policies`, `rm protect`, `rm profiles`, `rm help`).
+- `rm-cli` - CLI client (`rum status`, `rum policies`, `rum protect`, `rum profiles`, `rum notify-test`, `rum help`).
 - `rm-presentation` - visual-idle detection and rendering adapters.
 - `rm-policy` - optimization levels, protection rules, profiles, rollback helpers.
 - `rm-cpu` - cgroup v2 `cpu.weight` management.

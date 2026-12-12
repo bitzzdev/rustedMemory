@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
-const DEFAULT_SOCKET: &str = "/run/user/1000/rm/daemon.sock";
+const DEFAULT_SOCKET: &str = "/run/user/1000/rum/daemon.sock";
 
 #[derive(Parser, Debug)]
-#[command(name = "rm", about = "rustedMemory CLI client", long_about = None)]
+#[command(name = "rum", about = "rustedMemory CLI client", long_about = None)]
 struct Args {
     #[arg(long, default_value = DEFAULT_SOCKET)]
     socket: PathBuf,
@@ -24,6 +24,8 @@ struct Args {
 enum Commands {
     /// Show the daemon's current observed state.
     Status,
+    /// Send a test notification through the daemon.
+    NotifyTest,
     /// Show available commands.
     Help,
 }
@@ -33,6 +35,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
     match args.command {
         Commands::Status => run_status(&args.socket).await,
+        Commands::NotifyTest => run_notify_test(&args.socket).await,
         Commands::Help => run_help(&args.socket).await,
     }
 }
@@ -70,5 +73,32 @@ async fn run_status(socket: &PathBuf) -> Result<()> {
 async fn run_help(socket: &PathBuf) -> Result<()> {
     let response = send_request(socket, "help").await?;
     println!("{}", response);
+    Ok(())
+}
+
+async fn run_notify_test(socket: &PathBuf) -> Result<()> {
+    let response = send_request(socket, "notify-test").await?;
+    match serde_json::from_str::<serde_json::Value>(&response) {
+        Ok(value) => {
+            if value.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+                println!(
+                    "{}",
+                    value
+                        .get("message")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("notification sent")
+                );
+            } else {
+                println!(
+                    "{}",
+                    value
+                        .get("message")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("notification not sent")
+                );
+            }
+        }
+        Err(_) => println!("{}", response),
+    }
     Ok(())
 }

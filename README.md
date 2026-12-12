@@ -16,7 +16,7 @@ The fastest way to install rustedMemory is with the curl installer, which always
 curl -fsSL https://raw.githubusercontent.com/bitzzzdev/rustedMemory/dev/scripts/install.sh | sh
 ```
 
-This installs the `rmd` daemon and the `rm` CLI shim into `$HOME/.local/bin` by default. Add that directory to your PATH if it is not already there.
+This installs the `rumd` daemon and the `rum` CLI shim into `$HOME/.local/bin` by default. Add that directory to your PATH if it is not already there.
 
 Select a release channel with `--channel`:
 
@@ -44,7 +44,7 @@ systemctl --user enable --now rustedMemory@.service
 3. Check the daemon's observed state:
 
 ```sh
-rm status
+rum status
 ```
 
 ## Configuration
@@ -79,6 +79,10 @@ protect_network_services = true
 protect_terminals = true
 protect_development_workloads = true
 
+[notifications]
+enabled = true
+method = "notify-send"
+
 [profiles]
 default = "balanced"
 ```
@@ -88,11 +92,12 @@ Unknown keys are ignored for backward compatibility. See `config/default.toml` f
 ## CLI
 
 ```
-rm status        Show the daemon's current observed state
-rm policies      Show available optimization levels
-rm protect       Show protection command reference
-rm profiles      Show available optimization profiles
-rm help          Show available commands
+rum status        Show the daemon's current observed state
+rum policies      Show available optimization levels
+rum protect       Show protection command reference
+rum profiles      Show available optimization profiles
+rum notify-test   Send a test notification through the daemon
+rum help          Show available commands
 ```
 
 ## Safety

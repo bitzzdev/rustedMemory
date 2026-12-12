@@ -6,7 +6,7 @@ Wants=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/rmd --config /etc/rustedMemory/default.toml
+ExecStart=/usr/bin/rumd --config /etc/rustedMemory/default.toml
 Restart=on-failure
 RestartSec=5
 
@@ -24,7 +24,7 @@ Environment=HYPRLAND_INSTANCE_SIGNATURE=
 NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=true
-ReadWritePaths=/run/user/%I/rm /sys/fs/cgroup
+ReadWritePaths=/run/user/%I/rum /sys/fs/cgroup
 
 [Install]
 WantedBy=default.target

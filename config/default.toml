@@ -2,7 +2,7 @@
 enabled = true
 log_level = "info"
 startup_grace_period_seconds = 10
-socket_path = "/run/user/1000/rm/daemon.sock"
+socket_path = "/run/user/1000/rum/daemon.sock"
 
 [hyprland]
 enabled = true
@@ -25,6 +25,10 @@ proactive_reclaim = false
 
 [gpu]
 enabled = false
+
+[notifications]
+enabled = true
+method = "notify-send"
 
 [protection]
 protect_audio = true

@@ -100,5 +100,5 @@ profile default. See `config/default.toml`.
 
 ## IPC
 
-Unix domain socket (`/run/user/1000/rm/daemon.sock`) for the CLI. JSON request/
+Unix domain socket (`/run/user/1000/rum/daemon.sock`) for the CLI. JSON request/
 response. PHASE 1 supports `status` and `help`.

@@ -93,19 +93,19 @@ jobs:
       - name: Strip binary (best-effort)
         run: |
           case "${{ matrix.target }}" in
-            *musl*) strip target/${{ matrix.target }}/release/rmd 2>/dev/null || true ;;
-            *) ${{ matrix.target }}-strip target/${{ matrix.target }}/release/rmd 2>/dev/null || strip target/${{ matrix.target }}/release/rmd 2>/dev/null || true ;;
+            *musl*) strip target/${{ matrix.target }}/release/rumd 2>/dev/null || true ;;
+            *) ${{ matrix.target }}-strip target/${{ matrix.target }}/release/rumd 2>/dev/null || strip target/${{ matrix.target }}/release/rumd 2>/dev/null || true ;;
           esac
 
       - name: Rename binary with target suffix
         run: |
-          cp target/${{ matrix.target }}/release/rmd rmd-${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/rumd rumd-${{ matrix.target }}
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rmd-${{ matrix.target }}
-          path: rmd-${{ matrix.target }}
+          name: rumd-${{ matrix.target }}
+          path: rumd-${{ matrix.target }}
           retention-days: 7
 
   # Create the GitHub release and upload every architecture binary as an asset.
@@ -142,6 +142,6 @@ jobs:
           prerelease: ${{ needs.vars.outputs.prerelease }}
           draft: false
           files: |
-            dist/rmd-*
+            dist/rumd-*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -20,7 +20,7 @@ Build the workspace:
 cargo build --release
 ```
 
-This produces the `rmd` daemon binary and the `rm` CLI client under `target/release/`.
+This produces the `rumd` daemon binary and the `rum` CLI client under `target/release/`.
 
 ## Verify the build
 
@@ -49,13 +49,13 @@ All checks must pass. CI runs these same checks on GitHub Actions for every push
 After building, start the daemon:
 
 ```sh
-./target/release/rmd --config config/default.toml
+./target/release/rumd --config config/default.toml
 ```
 
 In another terminal, query its state:
 
 ```sh
-./target/release/rm status
+./target/release/rum status
 ```
 
 ## Report build failures

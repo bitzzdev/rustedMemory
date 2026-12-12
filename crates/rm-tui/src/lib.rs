@@ -20,7 +20,7 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
-const DEFAULT_SOCKET: &str = "/run/user/1000/rm/daemon.sock";
+const DEFAULT_SOCKET: &str = "/run/user/1000/rum/daemon.sock";
 pub const REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 const SOCKET_TIMEOUT: Duration = Duration::from_secs(2);
 

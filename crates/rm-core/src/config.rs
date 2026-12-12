@@ -19,6 +19,7 @@ pub struct Config {
     pub memory: Option<MemoryConfig>,
     pub gpu: Option<GpuConfig>,
     pub protection: Option<ProtectionConfig>,
+    pub notifications: Option<NotificationsConfig>,
     pub profiles: Option<ProfilesConfig>,
 }
 
@@ -60,6 +61,14 @@ pub struct MemoryConfig {
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct GpuConfig {
     pub enabled: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct NotificationsConfig {
+    /// Whether system notifications are enabled.
+    pub enabled: Option<bool>,
+    /// Notification method to use (e.g. "notify-send").
+    pub method: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -188,6 +197,35 @@ mod tests {
         assert_eq!(
             classify_application(Some("some_random_app"), None),
             ApplicationClass::Unknown
+        );
+    }
+
+    #[test]
+    fn notifications_defaults_to_enabled_when_absent() {
+        let config: Config = toml::from_str("").unwrap();
+        assert!(
+            config
+                .notifications
+                .as_ref()
+                .and_then(|n| n.enabled)
+                .unwrap_or(true)
+        );
+    }
+
+    #[test]
+    fn notifications_can_be_disabled() {
+        let config: Config = toml::from_str(
+            "[notifications]
+enabled = false
+",
+        )
+        .unwrap();
+        assert!(
+            !config
+                .notifications
+                .as_ref()
+                .and_then(|n| n.enabled)
+                .unwrap_or(true)
         );
     }
 }
